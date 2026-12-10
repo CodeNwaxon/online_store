@@ -276,12 +276,14 @@ function AdminProductsContent() {
   const handleToggleHero = (productId: string) => {
     if (heroSlides.includes(productId)) {
       setHeroSlides(heroSlides.filter(id => id !== productId));
+      toast.success('Hero slide removed.');
     } else {
       if (heroSlides.length >= MAX_HERO_SLIDES) {
         toast.error(`Maximum ${MAX_HERO_SLIDES} hero slides allowed.`);
         return;
       }
       setHeroSlides([...heroSlides, productId]);
+      toast.success('Hero slide added.');
     }
   };
 
