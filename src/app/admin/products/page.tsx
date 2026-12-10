@@ -86,6 +86,8 @@ function AdminProductsContent() {
   const [heroSlides, setHeroSlides] = useState<string[]>([]);
   const [heroSaving, setHeroSaving] = useState(false);
   const [isHeroExpanded, setIsHeroExpanded] = useState(false);
+  const [heroSearchQuery, setHeroSearchQuery] = useState('');
+  const [heroFilterBrand, setHeroFilterBrand] = useState('All');
 
   // Form State
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -639,6 +641,22 @@ function AdminProductsContent() {
   const visibleProducts = hasFullAccess ? products : products.filter(p => p.vendor === user?.email);
 
   const availableBrands = Array.from(new Set(products.map(p => (p.manufacturer || 'Unknown').trim().toUpperCase()))).filter(Boolean).sort();
+  const heroSelectedProducts = heroSlides
+    .map(id => products.find(product => product.id === id))
+    .filter(Boolean);
+  const heroSearchTerm = heroSearchQuery.trim().toLowerCase();
+  const heroAvailableProducts = products.filter(product => {
+    if (heroSlides.includes(product.id)) return false;
+
+    const manufacturer = (product.manufacturer || 'Unknown').trim().toUpperCase();
+    const matchesBrand = heroFilterBrand === 'All' || manufacturer === heroFilterBrand;
+    const searchText = [product.name, product.manufacturer, product.category, product.group]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+
+    return matchesBrand && (!heroSearchTerm || searchText.includes(heroSearchTerm));
+  });
 
   const baseFilteredProducts = visibleProducts.filter(p => {
     let matchGroup = true;
@@ -1226,16 +1244,16 @@ function AdminProductsContent() {
                 <FaStar className="text-primary" /> Home Hero Slides
                 <FaChevronDown className={`transition-transform duration-300 text-muted-foreground ${isHeroExpanded ? 'rotate-180' : ''}`} size={16} />
               </h2>
-              <p className="text-xs text-muted-foreground mt-1">Select up to 12 products to feature on the home page carousel. <span className="font-bold text-primary">{heroSlides.length}/12 selected</span></p>
+              <span className="text-xs text-muted-foreground mt-1">{heroSlides.length}/12 selected</span>
             </div>
           </div>
           <button
             onClick={handleSaveHero}
             disabled={heroSaving}
-            className="flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-md font-bold text-sm hover:bg-primary-hover transition-colors disabled:opacity-50 shrink-0"
+            aria-busy={heroSaving}
+            className="flex shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
           >
-            <FaSave />
-            {heroSaving ? 'Saving...' : 'Save Hero Slides'}
+            Save <FaSave />
           </button>
         </div>
 
@@ -1245,12 +1263,38 @@ function AdminProductsContent() {
               <div className="flex flex-col items-center justify-center py-16 text-center">
                 <FaBox className="text-muted-foreground mb-4" size={40} />
                 <p className="text-muted-foreground font-bold">No products found</p>
-                <p className="text-xs text-muted-foreground mt-1">Add products above to select them for the hero carousel.</p>
               </div>
             ) : (
-              <div className="max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
-                <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-2 pb-4">
-                  {products.map(product => {
+              <>
+                <div className="mb-4 flex w-full flex-col gap-2 sm:flex-row">
+                  <div className="relative flex min-w-0 flex-1 items-center rounded-md border border-border bg-background">
+                    <FaSearch className="ml-3 shrink-0 text-muted-foreground size-3" />
+                    <input
+                      type="search"
+                      aria-label="Search hero products"
+                      placeholder="Search products..."
+                      className="min-w-0 flex-1 bg-transparent px-2 py-2.5 text-sm outline-none"
+                      value={heroSearchQuery}
+                      onChange={e => setHeroSearchQuery(e.target.value)}
+                    />
+                    <div className="relative h-full border-l border-border">
+                      <select
+                        aria-label="Filter hero products by brand"
+                        className="h-full w-24 appearance-none bg-transparent py-2.5 pl-2 pr-7 text-xs font-medium cursor-pointer"
+                        value={heroFilterBrand}
+                        onChange={e => setHeroFilterBrand(e.target.value)}
+                      >
+                        <option value="All">All brands</option>
+                        {availableBrands.map(brand => <option key={brand} value={brand}>{brand}</option>)}
+                      </select>
+                      <FaChevronDown className="pointer-events-none absolute right-2 top-1/2 size-2 -translate-y-1/2 text-muted-foreground" />
+                    </div>
+                  </div>
+                </div>
+                <div className="max-h-[55vh] overflow-y-auto pr-2 custom-scrollbar">
+                {heroSelectedProducts.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2 pb-4 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10">
+                    {heroSelectedProducts.map(product => {
                     const isSelected = heroSlides.includes(product.id);
                     const selectionIndex = heroSlides.indexOf(product.id);
                     return (
@@ -1258,6 +1302,8 @@ function AdminProductsContent() {
                         key={product.id}
                         type="button"
                         onClick={() => handleToggleHero(product.id)}
+                        aria-pressed={isSelected}
+                        aria-label={`${isSelected ? 'Remove' : 'Add'} ${product.name} ${isSelected ? 'from' : 'to'} hero slides`}
                         className={`relative rounded-[var(--radius)] border-2 overflow-hidden transition-all text-left group ${isSelected
                           ? 'border-primary shadow-lg shadow-primary/20'
                           : 'border-border hover:border-primary/50'
@@ -1298,8 +1344,45 @@ function AdminProductsContent() {
                       </button>
                     );
                   })}
+                  </div>
+                )}
+                <hr className="my-4 border-border" />
+                {heroAvailableProducts.length > 0 ? (
+                  <div className="grid grid-cols-3 gap-2 pt-1 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10">
+                    {heroAvailableProducts.map(product => {
+                      return (
+                        <button
+                          key={product.id}
+                          type="button"
+                          onClick={() => handleToggleHero(product.id)}
+                          aria-pressed={false}
+                          aria-label={`Add ${product.name} to hero slides`}
+                          className="group relative overflow-hidden rounded-[var(--radius)] border-2 border-border text-left transition-all hover:border-primary/50"
+                        >
+                          <div className="relative aspect-square bg-muted">
+                            {product.image && (
+                              <Image
+                                src={product.image}
+                                alt={product.name}
+                                fill
+                                className="object-cover"
+                                sizes="(max-width: 640px) 33vw, (max-width: 1024px) 20vw, 12vw"
+                              />
+                            )}
+                          </div>
+                          <div className="bg-background p-1.5">
+                            <p className="truncate text-[10px] font-bold leading-tight">{product.name}</p>
+                            <p className="truncate text-[9px] leading-tight text-muted-foreground">{product.category}</p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : heroSearchTerm || heroFilterBrand !== 'All' ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">No matching products</p>
+                ) : null}
                 </div>
-              </div>
+              </>
             )}
           </div>
         </div>

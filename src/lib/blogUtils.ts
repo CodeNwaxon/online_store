@@ -10,19 +10,39 @@ function toMillis(value: unknown): number {
 }
 
 export function isBlogPostExpired(post: Record<string, unknown>, now = Date.now()): boolean {
+  if (post.expiryDateSetByAdmin !== true) return false;
+
   const storedExpiry = toMillis(post.expiresAt);
-  if (Number.isFinite(storedExpiry)) return storedExpiry <= now;
-
-  const createdAt = toMillis(post.createdAt);
-  if (!Number.isFinite(createdAt)) return false;
-
-  const expiry = new Date(createdAt);
-  expiry.setUTCFullYear(expiry.getUTCFullYear() + 1);
-  return expiry.getTime() <= now;
+  return Number.isFinite(storedExpiry) && storedExpiry <= now;
 }
 
-export function getBlogExpiryDate(createdAt = new Date()): Date {
-  const expiry = new Date(createdAt);
-  expiry.setUTCFullYear(expiry.getUTCFullYear() + 1);
-  return expiry;
+function isCloudinaryImageUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.hostname === 'res.cloudinary.com' && url.pathname.includes('/image/upload/');
+  } catch {
+    return false;
+  }
+}
+
+export function getUploadedBlogImageUrls(post: Record<string, unknown>): string[] {
+  const images = Array.isArray(post.images) ? post.images : [];
+  const candidates: { url: string; source?: unknown }[] = images
+    .filter((image): image is Record<string, unknown> => typeof image === 'object' && image !== null)
+    .filter(image => typeof image.url === 'string')
+    .map(image => ({ url: image.url as string, source: image.source }));
+
+  if (typeof post.imageUrl === 'string' && !candidates.some(image => image.url === post.imageUrl)) {
+    candidates.push({ url: post.imageUrl });
+  }
+
+  const uploadedUrls = new Set<string>();
+  for (const image of candidates) {
+    const isLegacyCloudinaryUpload = image.source === undefined && isCloudinaryImageUrl(image.url);
+    if ((image.source === 'upload' || isLegacyCloudinaryUpload) && isCloudinaryImageUrl(image.url)) {
+      uploadedUrls.add(image.url);
+    }
+  }
+
+  return [...uploadedUrls];
 }

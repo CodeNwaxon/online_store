@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { sendEmail } from '@/lib/sendEmail';
-import { isBlogPostExpired } from '@/lib/blogUtils';
+import { getUploadedBlogImageUrls, isBlogPostExpired } from '@/lib/blogUtils';
+import { deleteImagesFromCloudinary } from '@/actions/upload';
 
 export async function GET(request: Request) {
   try {
@@ -321,26 +322,24 @@ export async function GET(request: Request) {
       console.log(`Deleted ${deletedCount} old notifications/broadcasts`);
     }
 
-    // 5. Delete blog posts after twelve months from publication
+    // 5. Delete expired blog posts and their uploaded images
     const blogsSnap = await adminDb.collection('blogs').get();
+    const expiredBlogs = blogsSnap.docs.filter(blog => isBlogPostExpired(blog.data(), now));
     let blogsDeleted = 0;
-    let blogBatch = adminDb.batch();
-    let blogBatchSize = 0;
 
-    for (const blog of blogsSnap.docs) {
-      if (!isBlogPostExpired(blog.data(), now)) continue;
-      blogBatch.delete(blog.ref);
-      blogsDeleted++;
-      blogBatchSize++;
-
-      if (blogBatchSize >= 450) {
-        await blogBatch.commit();
-        blogBatch = adminDb.batch();
-        blogBatchSize = 0;
+    for (let index = 0; index < expiredBlogs.length; index += 450) {
+      const blogBatch = expiredBlogs.slice(index, index + 450);
+      const uploadedImageUrls = [...new Set(blogBatch.flatMap(blog => getUploadedBlogImageUrls(blog.data())))];
+      if (uploadedImageUrls.length > 0) {
+        await deleteImagesFromCloudinary(uploadedImageUrls);
       }
+
+      const batch = adminDb.batch();
+      blogBatch.forEach(blog => batch.delete(blog.ref));
+      await batch.commit();
+      blogsDeleted += blogBatch.length;
     }
 
-    if (blogBatchSize > 0) await blogBatch.commit();
     if (blogsDeleted > 0) console.log(`Deleted ${blogsDeleted} expired blog posts`);
 
     return NextResponse.json({ success: true, message: 'Cron job executed successfully', emailsSent: emailsToSend.length, notificationsDeleted: deletedCount, blogsDeleted });

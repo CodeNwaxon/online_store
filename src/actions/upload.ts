@@ -47,25 +47,33 @@ export async function uploadImageToCloudinary(formData: FormData): Promise<any> 
 }
 
 export async function deleteImagesFromCloudinary(urls: string[]): Promise<void> {
+  if (urls.length === 0) return;
+
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
   const apiKey = process.env.CLOUDINARY_API_KEY;
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
   
   if (!cloudName || !apiKey || !apiSecret) {
-    console.error('Cloudinary environment variables missing for deletion.');
-    return;
+    throw new Error('Cloudinary environment variables are missing for image deletion.');
   }
 
+  const deletionErrors: Error[] = [];
   for (const url of urls) {
     if (!url || typeof url !== 'string') continue;
     try {
-      // Example URL: https://res.cloudinary.com/demo/image/upload/v1312461204/folder/sample.jpg
-      // This regex captures everything after /upload/ (and optional /v1234/) up to the file extension.
-      const regex = /\/upload\/(?:v\d+\/)?([^\.]+)/;
-      const match = url.match(regex);
-      if (!match) continue;
-      
-      const publicId = match[1];
+      const parsedUrl = new URL(url);
+      const pathParts = parsedUrl.pathname.split('/').filter(Boolean);
+      if (parsedUrl.hostname !== 'res.cloudinary.com' || pathParts[0] !== cloudName || pathParts[1] !== 'image' || pathParts[2] !== 'upload') continue;
+
+      const versionIndex = pathParts.findIndex((part, index) => index > 2 && /^v\d+$/.test(part));
+      if (versionIndex < 0) continue;
+      const publicIdParts = pathParts.slice(versionIndex + 1);
+      const lastPart = publicIdParts[publicIdParts.length - 1];
+      if (!lastPart) continue;
+      publicIdParts[publicIdParts.length - 1] = lastPart.replace(/\.[^/.]+$/, '');
+      const publicId = publicIdParts.join('/');
+      if (!publicId) continue;
+
       const timestamp = Math.round(new Date().getTime() / 1000).toString();
       const signatureString = `public_id=${publicId}&timestamp=${timestamp}${apiSecret}`;
       const signature = crypto.createHash('sha1').update(signatureString).digest('hex');
@@ -84,11 +92,17 @@ export async function deleteImagesFromCloudinary(urls: string[]): Promise<void> 
         }
       );
       
-      if (!res.ok) {
-        console.error(`Failed to delete image from Cloudinary: ${publicId}`);
+      const result = await res.json();
+      if (!res.ok || (result.result !== 'ok' && result.result !== 'not found')) {
+        throw new Error(`Cloudinary did not delete image ${publicId}: ${result.error?.message || result.result || res.statusText}`);
       }
     } catch (err) {
       console.error('Error during Cloudinary deletion:', err);
+      deletionErrors.push(err instanceof Error ? err : new Error(String(err)));
     }
+  }
+
+  if (deletionErrors.length > 0) {
+    throw new Error(`Failed to delete ${deletionErrors.length} image(s) from Cloudinary.`);
   }
 }

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, query, orderBy, serverTimestamp, Timestamp, getDoc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { getBlogExpiryDate } from "@/lib/blogUtils";
+import { getUploadedBlogImageUrls } from "@/lib/blogUtils";
 import { blogContentClasses } from "@/lib/blogContentStyles";
 import { uploadImageToCloudinary, deleteImagesFromCloudinary } from "@/actions/upload";
 import { Edit2, Trash2, X, Save, FileText, ChevronDown, ChevronUp, Plus, Image as ImageIcon } from "lucide-react";
@@ -11,6 +11,7 @@ import { Edit2, Trash2, X, Save, FileText, ChevronDown, ChevronUp, Plus, Image a
 export interface BlogImage {
   url: string;
   fullImage?: boolean;
+  source?: "upload" | "url";
 }
 
 interface BlogPost {
@@ -24,6 +25,8 @@ interface BlogPost {
   tag?: string;
   fullImage?: boolean;
   createdAt?: any;
+  expiresAt?: Timestamp | string | null;
+  expiryDateSetByAdmin?: boolean;
 }
 
 interface FormImageItem {
@@ -32,6 +35,25 @@ interface FormImageItem {
   file: File | null;
   preview: string;
   fullImage: boolean;
+  source?: "upload" | "url";
+}
+
+function getDateInputValue(value: BlogPost["expiresAt"]): string {
+  let date: Date;
+  if (value instanceof Date) {
+    date = value;
+  } else if (typeof value === "string") {
+    date = new Date(value);
+  } else if (value && typeof value === "object" && typeof value.toDate === "function") {
+    date = value.toDate();
+  } else {
+    return "";
+  }
+
+  if (Number.isNaN(date.getTime())) return "";
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 export default function AdminBlogPage() {
@@ -39,6 +61,7 @@ export default function AdminBlogPage() {
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formImages, setFormImages] = useState<FormImageItem[]>([]);
+  const [expiryDate, setExpiryDate] = useState("");
   const [expandedPreviewId, setExpandedPreviewId] = useState<string | null>(null);
   const [blogTags, setBlogTags] = useState<string[]>([]);
   const [showNewTagInput, setShowNewTagInput] = useState(false);
@@ -59,6 +82,7 @@ export default function AdminBlogPage() {
 
   const resetFormState = () => {
     setEditingId(null);
+    setExpiryDate("");
     formImages.forEach(item => {
       if (item.preview && item.preview.startsWith('blob:')) {
         URL.revokeObjectURL(item.preview);
@@ -100,7 +124,8 @@ export default function AdminBlogPage() {
       url: '',
       file,
       preview: URL.createObjectURL(file),
-      fullImage: false
+      fullImage: false,
+      source: "upload"
     }));
 
     setFormImages(prev => [...prev, ...newItems]);
@@ -248,15 +273,6 @@ export default function AdminBlogPage() {
     };
   }, [formImages]);
 
-  const isCloudinaryImageUrl = (value: string) => {
-    try {
-      const url = new URL(value);
-      return url.hostname === 'res.cloudinary.com' && url.pathname.includes('/image/upload/');
-    } catch {
-      return false;
-    }
-  };
-
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title || !formData.content) return alert("Title and content are required.");
@@ -264,6 +280,11 @@ export default function AdminBlogPage() {
     setLoading(true);
     const newlyUploadedUrls: string[] = [];
     try {
+      const expiry = expiryDate ? new Date(`${expiryDate}T23:59:59.999`) : null;
+      if (expiryDate && (!expiry || Number.isNaN(expiry.getTime()))) {
+        throw new Error("Please enter a valid expiry date.");
+      }
+
       const finalImages: BlogImage[] = [];
 
       for (const item of formImages) {
@@ -276,11 +297,13 @@ export default function AdminBlogPage() {
           finalImages.push({
             url: secureUrl,
             fullImage: Boolean(item.fullImage),
+            source: "upload",
           });
         } else if (item.url && item.url.trim()) {
           finalImages.push({
             url: item.url.trim(),
             fullImage: Boolean(item.fullImage),
+            ...(item.source ? { source: item.source } : {}),
           });
         }
       }
@@ -297,6 +320,8 @@ export default function AdminBlogPage() {
         images: finalImages,
         imageUrl: primaryImageUrl,
         fullImage: primaryFullImage,
+        expiresAt: expiry ? Timestamp.fromDate(expiry) : null,
+        expiryDateSetByAdmin: Boolean(expiry),
       };
 
       if (editingId) {
@@ -306,7 +331,6 @@ export default function AdminBlogPage() {
         await addDoc(collection(db, "blogs"), {
           ...postPayload,
           createdAt: serverTimestamp(),
-          expiresAt: Timestamp.fromDate(getBlogExpiryDate()),
         });
       }
 
@@ -315,7 +339,11 @@ export default function AdminBlogPage() {
     } catch (error) {
       console.error("Error saving post:", error);
       if (newlyUploadedUrls.length > 0) {
-        await deleteImagesFromCloudinary(newlyUploadedUrls);
+        try {
+          await deleteImagesFromCloudinary(newlyUploadedUrls);
+        } catch (cleanupError) {
+          console.error("Error cleaning up uploaded images after save failure:", cleanupError);
+        }
       }
       alert("Failed to save post");
     } finally {
@@ -345,8 +373,10 @@ export default function AdminBlogPage() {
       file: null,
       preview: im.url,
       fullImage: Boolean(im.fullImage),
+      source: im.source,
     })));
 
+    setExpiryDate(post.expiryDateSetByAdmin ? getDateInputValue(post.expiresAt) : "");
     setFormData({
       title: post.title,
       excerpt: post.excerpt,
@@ -364,23 +394,11 @@ export default function AdminBlogPage() {
     try {
       const postSnapshot = await getDoc(doc(db, "blogs", id));
       const data = postSnapshot.data();
-      const urlsToDelete: string[] = [];
-
-      if (data?.imageUrl && isCloudinaryImageUrl(data.imageUrl)) {
-        urlsToDelete.push(data.imageUrl);
-      }
-      if (Array.isArray(data?.images)) {
-        for (const img of data.images) {
-          if (img?.url && isCloudinaryImageUrl(img.url) && !urlsToDelete.includes(img.url)) {
-            urlsToDelete.push(img.url);
-          }
-        }
-      }
-
-      await deleteDoc(doc(db, "blogs", id));
+      const urlsToDelete = data ? getUploadedBlogImageUrls(data) : [];
       if (urlsToDelete.length > 0) {
         await deleteImagesFromCloudinary(urlsToDelete);
       }
+      await deleteDoc(doc(db, "blogs", id));
       await fetchPosts();
     } catch (error) {
       console.error("Error deleting post:", error);
@@ -488,6 +506,18 @@ export default function AdminBlogPage() {
                 className="text-sm sm:text-base w-full rounded-lg max-md:rounded-md border border-border px-3 py-2 md:p-3 bg-background shadow-sm focus:ring-2 focus:ring-primary/30 outline-none transition-all"
                 required
               />
+            </div>
+
+            <div>
+              <label htmlFor="blog-expiry-date" className="block text-sm font-bold mb-1">Expiry date (optional)</label>
+              <input
+                id="blog-expiry-date"
+                type="date"
+                value={expiryDate}
+                onChange={event => setExpiryDate(event.target.value)}
+                className="text-sm sm:text-base w-full rounded-lg max-md:rounded-md border border-border px-3 py-2 md:p-3 bg-background shadow-sm focus:ring-2 focus:ring-primary/30 outline-none transition-all"
+              />
+              <p className="mt-1 text-xs text-muted-foreground">The post stays available through this date, then it is removed.</p>
             </div>
 
             <div>
@@ -645,7 +675,8 @@ export default function AdminBlogPage() {
                                 updateImageSlot(item.id, {
                                   file: f,
                                   url: '',
-                                  preview: URL.createObjectURL(f)
+                                  preview: URL.createObjectURL(f),
+                                  source: "upload"
                                 });
                               }
                               e.target.value = '';
@@ -665,7 +696,8 @@ export default function AdminBlogPage() {
                               updateImageSlot(item.id, {
                                 url: val,
                                 file: null,
-                                preview: val
+                                preview: val,
+                                source: "url"
                               });
                             }}
                             className="text-xs w-full rounded-md border border-border px-2.5 py-1.5 bg-background outline-none focus:ring-1 focus:ring-primary"
