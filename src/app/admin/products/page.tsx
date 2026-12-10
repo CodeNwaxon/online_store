@@ -31,6 +31,8 @@ import { useAllowShuffle } from '@/hooks/useAllowShuffle';
 import { useStableShuffle } from '@/hooks/useStableShuffle';
 import { searchProductsWithRamRom } from '@/lib/searchUtils';
 
+const MAX_HERO_SLIDES = 15;
+
 const formatName = (str: string) => {
   return str.trim().replace(/\w\S*/g, (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase());
 };
@@ -253,7 +255,20 @@ function AdminProductsContent() {
   useEffect(() => {
     const loadHero = async () => {
       const snap = await getDoc(doc(db, 'settings', 'hero'));
-      if (snap.exists()) setHeroSlides(snap.data().productIds || []);
+      if (snap.exists()) {
+        const productIds = snap.data().productIds || [];
+        const limitedProductIds = productIds.slice(0, MAX_HERO_SLIDES);
+        setHeroSlides(limitedProductIds);
+
+        if (productIds.length > MAX_HERO_SLIDES) {
+          try {
+            await updateDoc(doc(db, 'settings', 'hero'), { productIds: limitedProductIds });
+            toast.success(`Most recently added hero slides were removed to meet the new limit of ${MAX_HERO_SLIDES}.`);
+          } catch {
+            toast.error('Could not apply the new hero slide limit. Press Save to retry.');
+          }
+        }
+      }
     };
     loadHero();
   }, []);
@@ -262,8 +277,8 @@ function AdminProductsContent() {
     if (heroSlides.includes(productId)) {
       setHeroSlides(heroSlides.filter(id => id !== productId));
     } else {
-      if (heroSlides.length >= 12) {
-        toast.error('Maximum 12 hero slides allowed.');
+      if (heroSlides.length >= MAX_HERO_SLIDES) {
+        toast.error(`Maximum ${MAX_HERO_SLIDES} hero slides allowed.`);
         return;
       }
       setHeroSlides([...heroSlides, productId]);
@@ -273,7 +288,7 @@ function AdminProductsContent() {
   const handleSaveHero = async () => {
     setHeroSaving(true);
     try {
-      await setDoc(doc(db, 'settings', 'hero'), { productIds: heroSlides });
+      await setDoc(doc(db, 'settings', 'hero'), { productIds: heroSlides.slice(0, MAX_HERO_SLIDES) });
       toast.success('Hero slides saved!');
     } catch {
       toast.error('Failed to save hero slides.');
@@ -1244,7 +1259,7 @@ function AdminProductsContent() {
                 <FaStar className="text-primary" /> Home Hero Slides
                 <FaChevronDown className={`transition-transform duration-300 text-muted-foreground ${isHeroExpanded ? 'rotate-180' : ''}`} size={16} />
               </h2>
-              <span className="text-xs text-muted-foreground mt-1">{heroSlides.length}/12 selected</span>
+              <span className="text-xs text-muted-foreground mt-1">{heroSlides.length}/{MAX_HERO_SLIDES} selected</span>
             </div>
           </div>
           <button
