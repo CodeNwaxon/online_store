@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { FaTimes, FaStore, FaInfoCircle, FaArrowRight } from 'react-icons/fa';
 import Link from 'next/link';
@@ -19,6 +19,7 @@ export default function StoreBillboard({ categoryName, isSpecialStoreView }: Sto
   const [allProducts, setAllProducts] = useState<any[]>([]);
   const [isVisible, setIsVisible] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const manualNavigationUntil = useRef(0);
   const [storeSlugs, setStoreSlugs] = useState<Record<string, string>>({});
   const [advertProducts, setAdvertProducts] = useState<any[]>([]);
 
@@ -112,6 +113,8 @@ export default function StoreBillboard({ categoryName, isSpecialStoreView }: Sto
 
     // Deterministic rotation based on time so all users see the same image
     const updateIndex = () => {
+      if (Date.now() < manualNavigationUntil.current) return;
+
       const now = Date.now();
       const interval = 5000;
       const index = Math.floor(now / interval) % advertProducts.length;
@@ -129,6 +132,11 @@ export default function StoreBillboard({ categoryName, isSpecialStoreView }: Sto
 
   const product = advertProducts[currentIndex];
   if (!product) return null;
+
+  const navigateAds = (direction: -1 | 1) => {
+    manualNavigationUntil.current = Date.now() + 5000;
+    setCurrentIndex(index => (index + direction + advertProducts.length) % advertProducts.length);
+  };
 
   const storeSlug = storeSlugs[product.vendor];
   const isSpecialStore = !!storeSlug;
@@ -175,15 +183,27 @@ export default function StoreBillboard({ categoryName, isSpecialStoreView }: Sto
       <div className="relative z-10 flex flex-col md:flex-row items-stretch justify-between max-w-[1200px] mx-auto p-4 md:p-6 gap-4 md:gap-6 min-h-[350px] md:min-h-[280px]">
         {/* Left: Image Card */}
         <div className="w-full md:w-2/5 lg:w-1/3 flex-shrink-0">
-          <div className="relative w-full h-74 md:h-full rounded md:rounded-xl overflow-hidden bg-white/10 backdrop-blur-sm border border-white/15 shadow-lg">
+          <div className="relative w-full h-74 md:h-full rounded md:rounded-xl overflow-hidden bg-white/10 border border-white/15 shadow-lg">
             <Image
               src={imageUrl}
-              alt={product.name}
+              alt=""
               fill
-              className="rounded md:rounded-xl object-cover object-top p-1"
+              className="object-cover blur-[3px] scale-105 opacity-75"
               priority
             />
-            <div className="absolute top-3 left-3 bg-red-600 text-white text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider shadow-md">
+            <div className="absolute inset-0 bg-black/20" />
+            <div className="absolute inset-0 z-10 flex items-center justify-center">
+              <div className="relative aspect-square h-full max-w-full">
+                <Image
+                  src={imageUrl}
+                  alt={product.name}
+                  fill
+                  className="object-cover p-2 md:object-contain md:p-3"
+                  priority
+                />
+              </div>
+            </div>
+            <div className="absolute top-3 left-3 z-20 bg-red-600 text-white text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider shadow-md">
               Featured
             </div>
           </div>
@@ -237,14 +257,19 @@ export default function StoreBillboard({ categoryName, isSpecialStoreView }: Sto
 
           {/* Dots Navigation */}
           {advertProducts.length > 1 && (
-            <div className="flex gap-1.5 mt-3 justify-center md:justify-start">
-              {advertProducts.map((_, dotIndex) => (
-                <button
-                  key={dotIndex}
-                  className={`h-1.5 rounded-full transition-all duration-300 ${currentIndex === dotIndex ? 'bg-white w-5' : 'bg-white/30 w-1.5 hover:bg-white/50'}`}
-                  aria-label={`Go to slide ${dotIndex + 1}`}
-                />
-              ))}
+            <div className="flex gap-3 max-md:gap-2 mt-3 justify-center md:justify-start">
+              <button
+                type="button"
+                onClick={() => navigateAds(-1)}
+                className="rounded-full transition-all duration-300 bg-white/40 hover:bg-white/80 w-3 h-3 max-md:w-2.5 max-md:h-2.5 shadow-sm"
+                aria-label="Previous ad"
+              />
+              <button
+                type="button"
+                onClick={() => navigateAds(1)}
+                className="rounded-full transition-all duration-300 bg-white/40 hover:bg-white/80 w-3 h-3 max-md:w-2.5 max-md:h-2.5 shadow-sm"
+                aria-label="Next ad"
+              />
             </div>
           )}
         </div>
