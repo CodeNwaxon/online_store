@@ -35,6 +35,8 @@ export interface ShopProduct {
   hasUniqueImageVariants?: boolean;
   uniqueImageVariants?: Record<string, number>;
   selectedSize?: string;
+  hasIssues?: boolean;
+  issuesDescription?: string;
   requiresMinShipping?: boolean;
   minShippingQty?: number;
   measurements?: string;
@@ -434,6 +436,11 @@ export default function ShopCard({ food, isAdmin, isFood = true, onEdit, onDelet
               </button>
             )}
           </div>
+          {isAdmin && food.hasIssues !== undefined && food.group && (
+            <p className="mt-1 text-[11px] md:text-xs font-semibold text-gray-700 dark:text-gray-300 italic">
+              {food.group}
+            </p>
+          )}
           {food.minShippingQty && food.minShippingQty > 0 ? (
             <p className="mt-0 text-[9px] text-muted-foreground font-medium">
               Min. shipping qty: {food.minShippingQty}
