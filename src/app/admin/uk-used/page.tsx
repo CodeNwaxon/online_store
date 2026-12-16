@@ -6,7 +6,6 @@ import {
   collection,
   addDoc,
   updateDoc,
-  deleteDoc,
   doc,
   onSnapshot,
   query,
@@ -27,6 +26,7 @@ import { useStableShuffle } from '@/hooks/useStableShuffle';
 import { searchProductsWithRamRom } from '@/lib/searchUtils';
 import Fuse from 'fuse.js';
 import AdvertManager from '@/components/AdvertManager';
+import { deleteAdvertisedProduct } from '@/lib/deleteAdvertisedProduct';
 
 const formatPriceInput = (value: string) => {
   const digits = value.replace(/\D/g, "");
@@ -417,7 +417,7 @@ export default function AdminUkUsed() {
         imagesToDelete.push((existingProduct as any).image);
       }
       
-      await deleteDoc(doc(db, 'uk_used', productToDelete));
+      await deleteAdvertisedProduct('uk_used', productToDelete);
       
       if (imagesToDelete.length > 0) {
         deleteImagesFromCloudinary(imagesToDelete).catch(console.error);

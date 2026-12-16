@@ -6,7 +6,6 @@ import {
   collection,
   addDoc,
   updateDoc,
-  deleteDoc,
   doc,
   onSnapshot,
   query,
@@ -28,6 +27,7 @@ import { useStableShuffle } from '@/hooks/useStableShuffle';
 import { shuffleWithLatestTwoFirst } from '@/lib/shuffleUtils';
 import { useAdmin } from '@/hooks/useAdmin';
 import AdvertManager from '@/components/AdvertManager';
+import { deleteAdvertisedProduct } from '@/lib/deleteAdvertisedProduct';
 
 const formatPriceInput = (value: string) => {
   const digits = value.replace(/\D/g, "");
@@ -719,7 +719,7 @@ export default function AdminWears() {
         imagesToDelete.push((existingProduct as any).image);
       }
       
-      await deleteDoc(doc(db, 'wears', productToDelete));
+      await deleteAdvertisedProduct('wears', productToDelete);
       
       if (imagesToDelete.length > 0) {
         deleteImagesFromCloudinary(imagesToDelete).catch(console.error);
