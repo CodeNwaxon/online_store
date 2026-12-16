@@ -1,12 +1,13 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { db } from '@/lib/firebase';
 import { doc, getDoc, setDoc, onSnapshot, collection, getDocs, query, where } from 'firebase/firestore';
 import { FaAd, FaSave, FaTimes, FaLock, FaChevronDown, FaCheck, FaImages } from 'react-icons/fa';
 import { toast } from 'react-hot-toast';
 import { AdminData } from '@/hooks/useAdmin';
 import Image from 'next/image';
+import { removeStaleAdvertSelections } from '@/lib/deleteAdvertisedProduct';
 
 interface AdvertManagerProps {
   collectionName: string;
@@ -46,6 +47,7 @@ export default function AdvertManager({ collectionName, isCEO, adminData, produc
   // My Selection State
   const [isSelectionExpanded, setIsSelectionExpanded] = useState(false);
   const [selectedVendorForAdverts, setSelectedVendorForAdverts] = useState<string>('');
+  const existingProductIds = useMemo(() => new Set(products.map(product => product.id)), [products]);
 
   const hasConfigAccess = isCEO || (adminData?.vip && adminData?.assignedRoutes?.includes(`/ADMIN/${collectionName.toUpperCase().replace('_', '-')}`));
 
@@ -91,6 +93,15 @@ export default function AdvertManager({ collectionName, isCEO, adminData, produc
       }
     }
   }, [hasConfigAccess, settings.allocations, adminData?.email, selectedVendorForAdverts]);
+
+  useEffect(() => {
+    if (loading || products.length === 0) return;
+
+    removeStaleAdvertSelections(collectionName, Array.from(existingProductIds)).catch((error) => {
+      console.error('Failed to remove stale advert selections:', error);
+      toast.error('Failed to clean up stale advert selections.');
+    });
+  }, [collectionName, existingProductIds, loading, products.length]);
 
   const saveSettings = async (newSettings: Partial<AdvertSettings>) => {
     try {
@@ -159,10 +170,12 @@ export default function AdvertManager({ collectionName, isCEO, adminData, produc
 
   const activeSelectionEmail = (hasConfigAccess && selectedVendorForAdverts) ? selectedVendorForAdverts : myEmail;
   const activeAllocatedSlots = settings.allocations[activeSelectionEmail] || 0;
-  const activeSelections = settings.selections[activeSelectionEmail] || [];
+  const activeSelections = (settings.selections[activeSelectionEmail] || [])
+    .filter(productId => existingProductIds.has(productId));
 
   const handleToggleAdvertProduct = (productId: string, targetEmail: string) => {
-    const currentSelections = settings.selections[targetEmail] || [];
+    const currentSelections = (settings.selections[targetEmail] || [])
+      .filter(selectedProductId => existingProductIds.has(selectedProductId));
     let newSelections = [];
     const targetAllocatedSlots = settings.allocations[targetEmail] || 0;
 
