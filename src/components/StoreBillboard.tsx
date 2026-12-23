@@ -2,11 +2,13 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
-import { FaTimes, FaStore, FaInfoCircle, FaArrowRight } from 'react-icons/fa';
+import { FaTimes, FaStore, FaInfoCircle, FaArrowRight, FaShoppingCart } from 'react-icons/fa';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query, where, doc, getDoc } from 'firebase/firestore';
 import { useProductCache } from '@/store/useProductCache';
+import { useCartStore } from '@/store/useCartStore';
 import { normalizeExpiredPromos } from '@/lib/promoUtils';
 
 interface StoreBillboardProps {
@@ -15,7 +17,9 @@ interface StoreBillboardProps {
 }
 
 export default function StoreBillboard({ categoryName, isSpecialStoreView }: StoreBillboardProps) {
+  const router = useRouter();
   const { fetchCollection } = useProductCache();
+  const addItem = useCartStore(state => state.addItem);
   const [allProducts, setAllProducts] = useState<any[]>([]);
   const [isVisible, setIsVisible] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -142,6 +146,26 @@ export default function StoreBillboard({ categoryName, isSpecialStoreView }: Sto
   const isSpecialStore = !!storeSlug;
   const imageUrl = product.images?.[0] || product.image || '/images/placeholder.png';
 
+  const handleBuyNow = () => {
+    addItem({
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      description: product.description || '',
+      image: imageUrl,
+      images: product.images?.length ? product.images : [imageUrl],
+      category: product.category || categoryName,
+      manufacturer: product.manufacturer || product.group || '',
+      shipping: product.shipping || 0,
+      productCode: product.productCode || '',
+      rdpPrice: product.rdpPrice || 0,
+      quantity: product.quantity,
+      requiresMinShipping: product.requiresMinShipping,
+      minShippingQty: product.minShippingQty,
+    });
+    router.push('/checkout');
+  };
+
   const handleVisitStoreClick = (e: React.MouseEvent) => {
     if (!isSpecialStore) {
       e.preventDefault();
@@ -230,25 +254,32 @@ export default function StoreBillboard({ categoryName, isSpecialStoreView }: Sto
               )}
             </div>
 
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-nowrap justify-center gap-1.5 md:gap-3">
               {isSpecialStore ? (
                 <Link
                   href={`/shop/${categoryName}?store=${storeSlug}`}
-                  className="flex items-center gap-2 bg-white text-slate-900 hover:bg-slate-100 px-4 py-2 md:px-5 md:py-2.5 rounded-lg font-bold text-xs md:text-sm transition-all shadow-lg hover:-translate-y-0.5"
+                  className="flex min-w-0 items-center justify-center gap-1 md:gap-2 whitespace-nowrap bg-white text-slate-900 hover:bg-slate-100 px-2 py-2 md:px-5 md:py-2.5 rounded-lg font-bold text-[10px] md:text-sm transition-all shadow-lg hover:-translate-y-0.5"
                 >
                   <FaStore /> Visit Store
                 </Link>
               ) : (
                 <button
                   onClick={handleVisitStoreClick}
-                  className="flex items-center gap-2 bg-white text-slate-900 hover:bg-slate-100 px-4 py-2 md:px-5 md:py-2.5 rounded-lg font-bold text-xs md:text-sm transition-all shadow-lg hover:-translate-y-0.5"
+                  className="flex min-w-0 items-center justify-center gap-1 md:gap-2 whitespace-nowrap bg-white text-slate-900 hover:bg-slate-100 px-2 py-2 md:px-5 md:py-2.5 rounded-lg font-bold text-[10px] md:text-sm transition-all shadow-lg hover:-translate-y-0.5"
                 >
                   <FaArrowRight /> View Here
                 </button>
               )}
+              <button
+                type="button"
+                onClick={handleBuyNow}
+                className="flex min-w-0 items-center justify-center gap-1 md:gap-2 whitespace-nowrap bg-primary text-white hover:bg-primary/90 px-2 py-2 md:px-5 md:py-2.5 rounded-lg font-bold text-[10px] md:text-sm transition-all shadow-lg hover:-translate-y-0.5"
+              >
+                <FaShoppingCart /> Buy Now
+              </button>
               <Link
                 href={`/shop/${categoryName}/${product.id}`}
-                className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 px-4 py-2 md:px-5 md:py-2.5 rounded-lg font-bold text-xs md:text-sm transition-all backdrop-blur-sm"
+                className="flex min-w-0 items-center justify-center gap-1 md:gap-2 whitespace-nowrap bg-white/10 hover:bg-white/20 text-white border border-white/20 px-2 py-2 md:px-5 md:py-2.5 rounded-lg font-bold text-[10px] md:text-sm transition-all backdrop-blur-sm"
               >
                 <FaInfoCircle /> Learn More
               </Link>
