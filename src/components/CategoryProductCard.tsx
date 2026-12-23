@@ -188,7 +188,7 @@ export default function CategoryProductCard({
           src={safeImgUrl}
           alt={product.name}
           fill
-          className={`object-cover md:object-contain object-top transition-all duration-300 group-hover:scale-110`}
+          className={`${categoryName === 'UkUsed' ? 'object-cover object-center md:object-contain md:object-top md:group-hover:scale-110' : 'object-cover object-top md:object-contain group-hover:scale-110'} transition-all duration-300`}
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
           onError={() => setImgError(true)}
           loading={priority ? 'eager' : 'lazy'}
