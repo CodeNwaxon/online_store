@@ -16,6 +16,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { getValidColor } from './ShopCard';
 import { getAvailableVariantQuantity } from '@/lib/cartUtils';
 import { normalizeExpiredPromo } from '@/lib/promoUtils';
+import { getProductRamRom } from '@/lib/searchUtils';
 
 
 const getOrdinal = (d: number) => {
@@ -56,6 +57,8 @@ const cardThemes = [
 
 export default function ProductCard({ product: rawProduct, isAdmin, priority = false, index = 0, onEdit, onDelete }: ProductCardProps) {
   const product = normalizeExpiredPromo(rawProduct) as Product;
+  const isPhoneOrLaptop = product.group?.toUpperCase().includes('PHONE') || product.group?.toUpperCase().includes('LAPTOP');
+  const ramRom = isPhoneOrLaptop ? getProductRamRom(product) : null;
   const pathname = usePathname();
   const isFurniturePage = pathname?.includes('/shop/furniture');
   const addItem = useCartStore((state) => state.addItem);
@@ -281,9 +284,9 @@ export default function ProductCard({ product: rawProduct, isAdmin, priority = f
           >
             {product.name}
           </h3>
-          {product.group && (product.group.toUpperCase().includes('PHONE') || product.group.toUpperCase().includes('PHONES') || product.group.toUpperCase().includes('LAPTOP') || product.group.toUpperCase().includes('LAPTOPS')) && product.ramRom && (
+          {ramRom && (
             <div className="text-[0.65rem] text-muted-foreground uppercase tracking-wider mt-0.5 font-bold">
-              ({product.ramRom}) GB
+              {ramRom.ram}GB RAM / {ramRom.rom}GB ROM
             </div>
           )}
         </div>

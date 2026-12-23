@@ -17,6 +17,7 @@ import StoreRatingStars from '@/components/StoreRatingStars';
 import { useAllowShuffle } from '@/hooks/useAllowShuffle';
 import { useStableShuffle } from '@/hooks/useStableShuffle';
 import { shuffleWithCategorySpacing, shuffleWithLatestTwoFirst } from '@/lib/shuffleUtils';
+import ShopFrontGate from '@/components/ShopFrontGate';
 
 function FoodsContent() {
   const searchParams = useSearchParams();
@@ -313,8 +314,10 @@ function FoodsContent() {
 
 export default function FoodsPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center"><div className="w-12 h-12 border-4 border-green-500 border-t-transparent rounded-full animate-spin" /></div>}>
-      <FoodsContent />
-    </Suspense>
+    <ShopFrontGate category="foods">
+      <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center"><div className="w-12 h-12 border-4 border-green-500 border-t-transparent rounded-full animate-spin" /></div>}>
+        <FoodsContent />
+      </Suspense>
+    </ShopFrontGate>
   );
 }

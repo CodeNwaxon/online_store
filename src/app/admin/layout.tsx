@@ -11,10 +11,22 @@ import { signOut } from 'firebase/auth';
 import { toast } from 'react-hot-toast';
 import { useEffect, useState } from 'react';
 import SignOutConfirmation from '@/components/SignOutConfirmation';
+import ShopFrontAdminControl from '@/components/ShopFrontAdminControl';
+import { ShopFrontCategory } from '@/lib/shopFront';
+
+const shopFrontCategoriesByAdminPath: Record<string, ShopFrontCategory> = {
+  '/admin/products': 'products',
+  '/admin/foods': 'foods',
+  '/admin/cosmetics': 'cosmetics',
+  '/admin/toilet-kitchen': 'toilet_kitchen',
+  '/admin/wears': 'wears',
+  '/admin/uk-used': 'uk_used',
+};
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { adminData, isCEO } = useAdmin();
+  const shopFrontCategory = shopFrontCategoriesByAdminPath[pathname];
   const { unreadCount, unreadOrders, unreadPartners, unreadComplaints } = useAdminUnreadCounts();
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
 
@@ -153,6 +165,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         {/* Main Content */}
         <main className={`flex-1 min-w-0 overflow-x-hidden ${pathname === '/admin/stats' ? 'p-1 md:p-4' : 'py-4 px-3 md:p-8'}`}>
+          {isCEO && shopFrontCategory && <ShopFrontAdminControl category={shopFrontCategory} />}
           {children}
         </main>
       </div>

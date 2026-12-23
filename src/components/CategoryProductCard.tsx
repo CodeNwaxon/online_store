@@ -12,6 +12,7 @@ import LikeButton from './LikeButton';
 import { useNewTagDurationDays } from '@/hooks/useNewTagDurationDays';
 import { getValidColor } from './ShopCard';
 import { normalizeExpiredPromo } from '@/lib/promoUtils';
+import { getProductRamRom } from '@/lib/searchUtils';
 
 export interface CategoryProduct {
   id: string;
@@ -39,6 +40,9 @@ export interface CategoryProduct {
   measurementCostPrices?: string | Record<string, number>;
   measurementMinShippingQuantities?: string | Record<string, number>;
   vendor?: string;
+  ram?: string | number;
+  rom?: string | number;
+  ramRom?: string;
   uniqueDesigns?: Record<string, number>;
   hasUniqueImageVariants?: boolean;
   uniqueImageVariants?: Record<string, number>;
@@ -66,6 +70,8 @@ export default function CategoryProductCard({
   detailPath
 }: CategoryProductCardProps) {
   const product = normalizeExpiredPromo(rawProduct) as CategoryProduct;
+  const isUkUsed = categoryName.toLowerCase().replace(/[^a-z0-9]/g, '') === 'ukused';
+  const ramRom = isUkUsed ? getProductRamRom(product) : null;
   const newTagDurationDays = useNewTagDurationDays();
   const addItem = useCartStore((state) => state.addItem);
   const cartItems = useCartStore((state) => state.items);
@@ -328,6 +334,11 @@ export default function CategoryProductCard({
           >
             {product.name}
           </h3>
+          {ramRom && (
+            <span className="mt-1 text-[0.6rem] max-md:text-[0.55rem] font-semibold text-slate-600 dark:text-zinc-300">
+              {ramRom.ram}GB RAM / {ramRom.rom}GB ROM
+            </span>
+          )}
         </div>
 
         <div className="mt-2 flex flex-col md:flex-row justify-between items-start w-full">

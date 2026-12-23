@@ -19,6 +19,7 @@ import { useAllowShuffle } from '@/hooks/useAllowShuffle';
 import { searchProductsWithRamRom } from '@/lib/searchUtils';
 import { useStableShuffle } from '@/hooks/useStableShuffle';
 import { shuffleWithCategorySpacing, shuffleWithLatestTwoFirst } from '@/lib/shuffleUtils';
+import ShopFrontGate from '@/components/ShopFrontGate';
 
 function FurnitureContent() {
   const searchParams = useSearchParams();
@@ -261,8 +262,10 @@ function FurnitureContent() {
 
 export default function FurniturePage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#FDFBF9] flex items-center justify-center"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>}>
-      <FurnitureContent />
-    </Suspense>
+    <ShopFrontGate category="products">
+      <Suspense fallback={<div className="min-h-screen bg-[#FDFBF9] flex items-center justify-center"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>}>
+        <FurnitureContent />
+      </Suspense>
+    </ShopFrontGate>
   );
 }

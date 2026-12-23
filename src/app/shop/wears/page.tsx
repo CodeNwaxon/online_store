@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import { getCachedStoreSnap } from '@/lib/cachedMetadata';
 import WearsClient from './WearsClient';
+import ShopFrontGate from '@/components/ShopFrontGate';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,5 +90,9 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 export default function WearsPage() {
-  return <WearsClient />;
+  return (
+    <ShopFrontGate category="wears">
+      <WearsClient />
+    </ShopFrontGate>
+  );
 }

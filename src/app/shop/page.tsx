@@ -19,6 +19,7 @@ import { useAllowShuffle } from '@/hooks/useAllowShuffle';
 import { shuffleWithCategorySpacing, shuffleWithLatestTwoFirst } from '@/lib/shuffleUtils';
 import { searchProductsWithRamRom } from '@/lib/searchUtils';
 import { useStableShuffle } from '@/hooks/useStableShuffle';
+import ShopFrontGate from '@/components/ShopFrontGate';
 
 // Price range options for price filter - easily add more items here!
 export interface PriceRangeOption {
@@ -614,9 +615,11 @@ function ShopContent() {
 
 export default function Shop() {
   return (
-    <Suspense fallback={<div className="max-w-[1440px] mx-auto px-4 md:px-6 py-16">Loading products...</div>}>
-      <ShopContent />
-    </Suspense>
+    <ShopFrontGate category="products">
+      <Suspense fallback={<div className="max-w-[1440px] mx-auto px-4 md:px-6 py-16">Loading products...</div>}>
+        <ShopContent />
+      </Suspense>
+    </ShopFrontGate>
   );
 }
 
