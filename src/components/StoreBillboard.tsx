@@ -145,6 +145,13 @@ export default function StoreBillboard({ categoryName, isSpecialStoreView }: Sto
   const storeSlug = storeSlugs[product.vendor];
   const isSpecialStore = !!storeSlug;
   const imageUrl = product.images?.[0] || product.image || '/images/placeholder.png';
+  const buyButtonTheme = categoryName === 'cosmetics'
+    ? 'bg-pink-600 text-white hover:bg-pink-700'
+    : categoryName === 'wears'
+      ? 'bg-purple-600 text-white hover:bg-purple-700'
+      : categoryName === 'uk-used'
+        ? 'bg-white text-black hover:bg-gray-100'
+        : 'bg-primary text-white hover:bg-primary/90';
 
   const handleBuyNow = () => {
     addItem({
@@ -258,14 +265,14 @@ export default function StoreBillboard({ categoryName, isSpecialStoreView }: Sto
               {isSpecialStore ? (
                 <Link
                   href={`/shop/${categoryName}?store=${storeSlug}`}
-                  className="flex min-w-0 items-center justify-center gap-1 md:gap-2 whitespace-nowrap bg-white text-slate-900 hover:bg-slate-100 px-2 py-2 md:px-5 md:py-2.5 rounded-lg font-bold text-[10px] md:text-sm transition-all shadow-lg hover:-translate-y-0.5"
+                  className={`flex min-w-0 items-center justify-center gap-1 md:gap-2 whitespace-nowrap ${categoryName === 'uk-used' ? 'bg-white/10 hover:bg-white/20 text-white border border-white/20' : 'bg-white text-slate-900 hover:bg-slate-100'} px-2 py-2 md:px-5 md:py-2.5 rounded-lg font-bold text-[10px] md:text-sm transition-all shadow-lg hover:-translate-y-0.5`}
                 >
                   <FaStore /> Visit Store
                 </Link>
               ) : (
                 <button
                   onClick={handleVisitStoreClick}
-                  className="flex min-w-0 items-center justify-center gap-1 md:gap-2 whitespace-nowrap bg-white text-slate-900 hover:bg-slate-100 px-2 py-2 md:px-5 md:py-2.5 rounded-lg font-bold text-[10px] md:text-sm transition-all shadow-lg hover:-translate-y-0.5"
+                  className={`flex min-w-0 items-center justify-center gap-1 md:gap-2 whitespace-nowrap ${categoryName === 'uk-used' ? 'bg-white/10 hover:bg-white/20 text-white border border-white/20' : 'bg-white text-slate-900 hover:bg-slate-100'} px-2 py-2 md:px-5 md:py-2.5 rounded-lg font-bold text-[10px] md:text-sm transition-all shadow-lg hover:-translate-y-0.5`}
                 >
                   <FaArrowRight /> View Here
                 </button>
@@ -273,7 +280,7 @@ export default function StoreBillboard({ categoryName, isSpecialStoreView }: Sto
               <button
                 type="button"
                 onClick={handleBuyNow}
-                className="flex min-w-0 items-center justify-center gap-1 md:gap-2 whitespace-nowrap bg-primary text-white hover:bg-primary/90 px-2 py-2 md:px-5 md:py-2.5 rounded-lg font-bold text-[10px] md:text-sm transition-all shadow-lg hover:-translate-y-0.5"
+                className={`flex min-w-0 items-center justify-center gap-1 md:gap-2 whitespace-nowrap ${buyButtonTheme} px-2 py-2 md:px-5 md:py-2.5 rounded-lg font-bold text-[10px] md:text-sm transition-all shadow-lg hover:-translate-y-0.5`}
               >
                 <FaShoppingCart /> Buy Now
               </button>
