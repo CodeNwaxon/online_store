@@ -41,7 +41,7 @@ export const useCartStore = create<CartState>()(
             ),
           });
         } else {
-          set({ items: [...currentItems, { ...product, quantity: 1 }] });
+          set({ items: [{ ...product, quantity: 1 }, ...currentItems] });
         }
       },
       
