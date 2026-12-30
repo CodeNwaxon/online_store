@@ -36,6 +36,11 @@ const parsePriceInput = (value: string) => {
   return value.replace(/\D/g, "");
 };
 
+const hasInvalidCostPrice = (cost: string, sellingPrice: string) =>
+  cost.trim() !== '' &&
+  sellingPrice.trim() !== '' &&
+  (parseFloat(cost.replace(/,/g, '')) || 0) >= (parseFloat(sellingPrice.replace(/,/g, '')) || 0);
+
 export default function AdminFoods() {
   const { user, isCEO, adminData } = useAdmin();
   const [foods, setFoods] = useState<ShopProduct[]>([]);
@@ -391,6 +396,9 @@ export default function AdminFoods() {
 
         if (mSell < 1) {
           return toast.error(`Please enter a valid selling price (minimum ₦1) for "${mName}".`);
+        }
+        if (mCost > 0 && mCost >= mSell) {
+          return toast.error(`Cost price for "${mName}" must be lower than its selling price.`);
         }
 
         const isHalfPortion = mName.toLowerCase().includes('half') || mName.toLowerCase().includes('1/2');
@@ -912,18 +920,27 @@ export default function AdminFoods() {
                           onChange={e => setCostPrice(formatPriceInput(e.target.value))}
                           type="text"
                           placeholder="e.g. 75,000"
-                          className="w-full p-2 rounded border border-red-200 bg-white text-xs font-bold"
+                          className={`w-full p-2 rounded border bg-white text-xs font-bold ${
+                            hasInvalidCostPrice(costPrice, price) ? 'border-red-500 ring-2 ring-red-100' : 'border-red-200'
+                          }`}
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] font-bold text-green-700 block mb-1">1 Bag Selling Price (₦)</label>
+                        <label className="text-[11px] font-bold text-green-700 flex justify-between gap-1 mb-1">
+                          <span>1 Bag Selling Price (₦)</span>
+                          {hasInvalidCostPrice(costPrice, price) && (
+                            <span className="text-[9px] text-red-500 font-bold">Cost cannot be ≥ Selling</span>
+                          )}
+                        </label>
                         <input
                           required
                           value={price}
                           onChange={e => setPrice(formatPriceInput(e.target.value))}
                           type="text"
                           placeholder="e.g. 85,000"
-                          className="w-full p-2 rounded border border-green-300 bg-white text-xs font-bold"
+                          className={`w-full p-2 rounded border bg-white text-xs font-bold ${
+                            hasInvalidCostPrice(costPrice, price) ? 'border-red-500 ring-2 ring-red-100' : 'border-green-300'
+                          }`}
                         />
                       </div>
                       <div>
@@ -1030,13 +1047,22 @@ export default function AdminFoods() {
                           {m in selectedMeasurements && (
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mt-2 pt-2 border-t border-green-200/60 animate-in fade-in duration-200">
                               <div>
-                                <label className="text-[9px] font-bold text-green-800 block">Sell (₦)</label>
+                                <label className="text-[9px] font-bold text-green-800 flex flex-wrap justify-between gap-x-1">
+                                  <span>Sell (₦)</span>
+                                  {hasInvalidCostPrice(selectedMeasurementCosts[m] || '', selectedMeasurements[m]) && (
+                                    <span className="text-red-500">Cost must be lower</span>
+                                  )}
+                                </label>
                                 <input
                                   type="text"
                                   placeholder="Sell"
                                   value={selectedMeasurements[m]}
                                   onChange={e => setMeasurementPrice(m, formatPriceInput(e.target.value))}
-                                  className="w-full p-1 rounded border border-green-300 bg-white text-[11px] font-bold focus:border-green-500 outline-none"
+                                  className={`w-full p-1 rounded border bg-white text-[11px] font-bold outline-none ${
+                                    hasInvalidCostPrice(selectedMeasurementCosts[m] || '', selectedMeasurements[m])
+                                      ? 'border-red-500 focus:border-red-600'
+                                      : 'border-green-300 focus:border-green-500'
+                                  }`}
                                 />
                               </div>
                               <div>
@@ -1046,7 +1072,11 @@ export default function AdminFoods() {
                                   placeholder="Auto"
                                   value={selectedMeasurementCosts[m] || ''}
                                   onChange={e => setMeasurementCost(m, formatPriceInput(e.target.value))}
-                                  className="w-full p-1 rounded border border-amber-300 bg-white text-[11px] font-bold focus:border-amber-500 outline-none"
+                                  className={`w-full p-1 rounded border bg-white text-[11px] font-bold outline-none ${
+                                    hasInvalidCostPrice(selectedMeasurementCosts[m] || '', selectedMeasurements[m])
+                                      ? 'border-red-500 focus:border-red-600'
+                                      : 'border-amber-300 focus:border-amber-500'
+                                  }`}
                                 />
                               </div>
                               <div>
