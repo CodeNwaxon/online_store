@@ -861,34 +861,32 @@ export default function AdminFoods() {
               {pricingType === 'standard' && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-red-700">Cost Price (₦)</label>
+                    <label className="text-xs font-bold text-red-700 flex justify-between items-center">
+                      <span>Cost Price (₦)</span>
+                      {hasInvalidCostPrice(costPrice, price) && (
+                        <span className="text-[10px] text-red-500 font-bold animate-pulse">⚠️ Cost must be lower</span>
+                      )}
+                    </label>
                     <input
                       required
                       value={costPrice}
                       onChange={e => setCostPrice(formatPriceInput(e.target.value))}
                       type="text"
                       placeholder="e.g. 2,000"
-                      className="w-full p-2.5 rounded-md border border-red-200 bg-background text-sm font-bold"
+                      className={`w-full p-2.5 rounded-md border bg-background text-sm font-bold ${
+                        hasInvalidCostPrice(costPrice, price) ? 'border-red-500 ring-2 ring-red-100' : 'border-red-200'
+                      }`}
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-green-700 flex justify-between items-center">
-                      <span>Selling Price (₦)</span>
-                      {costPrice.trim() !== '' && price.trim() !== '' && (parseFloat(costPrice.replace(/,/g, '')) || 0) >= (parseFloat(price.replace(/,/g, '')) || 0) && (
-                        <span className="text-[10px] text-red-500 font-bold animate-pulse">⚠️ Cost cannot be ≥ Selling</span>
-                      )}
-                    </label>
+                    <label className="text-xs font-bold text-green-700">Selling Price (₦)</label>
                     <input
                       required
                       value={price}
                       onChange={e => setPrice(formatPriceInput(e.target.value))}
                       type="text"
                       placeholder="e.g. 3,500"
-                      className={`w-full p-2.5 rounded-md border text-sm font-bold outline-none transition-all ${
-                        costPrice.trim() !== '' && price.trim() !== '' && (parseFloat(costPrice.replace(/,/g, '')) || 0) >= (parseFloat(price.replace(/,/g, '')) || 0)
-                          ? 'border-red-500 focus:border-red-600 ring-2 ring-red-100'
-                          : 'border-green-300 bg-background'
-                      }`}
+                      className="w-full p-2.5 rounded-md border border-green-300 bg-background text-sm font-bold outline-none transition-all"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -913,7 +911,12 @@ export default function AdminFoods() {
                     <p className="text-xs font-bold text-green-900 mb-2">Base Unit: 1 Bag Pricing & Stock</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       <div>
-                        <label className="text-[11px] font-bold text-red-700 block mb-1">1 Bag Cost Price (₦)</label>
+                        <label className="text-[11px] font-bold text-red-700 flex justify-between gap-1 mb-1">
+                          <span>1 Bag Cost Price (₦)</span>
+                          {hasInvalidCostPrice(costPrice, price) && (
+                            <span className="text-[9px] text-red-500 font-bold">Cost must be lower</span>
+                          )}
+                        </label>
                         <input
                           required
                           value={costPrice}
@@ -926,21 +929,14 @@ export default function AdminFoods() {
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] font-bold text-green-700 flex justify-between gap-1 mb-1">
-                          <span>1 Bag Selling Price (₦)</span>
-                          {hasInvalidCostPrice(costPrice, price) && (
-                            <span className="text-[9px] text-red-500 font-bold">Cost cannot be ≥ Selling</span>
-                          )}
-                        </label>
+                        <label className="text-[11px] font-bold text-green-700 block mb-1">1 Bag Selling Price (₦)</label>
                         <input
                           required
                           value={price}
                           onChange={e => setPrice(formatPriceInput(e.target.value))}
                           type="text"
                           placeholder="e.g. 85,000"
-                          className={`w-full p-2 rounded border bg-white text-xs font-bold ${
-                            hasInvalidCostPrice(costPrice, price) ? 'border-red-500 ring-2 ring-red-100' : 'border-green-300'
-                          }`}
+                          className="w-full p-2 rounded border border-green-300 bg-white text-xs font-bold"
                         />
                       </div>
                       <div>
@@ -1047,26 +1043,24 @@ export default function AdminFoods() {
                           {m in selectedMeasurements && (
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mt-2 pt-2 border-t border-green-200/60 animate-in fade-in duration-200">
                               <div>
-                                <label className="text-[9px] font-bold text-green-800 flex flex-wrap justify-between gap-x-1">
-                                  <span>Sell (₦)</span>
-                                  {hasInvalidCostPrice(selectedMeasurementCosts[m] || '', selectedMeasurements[m]) && (
-                                    <span className="text-red-500">Cost must be lower</span>
-                                  )}
+                                <label className="text-[9px] font-bold text-green-800 block">
+                                  Sell (₦)
                                 </label>
                                 <input
                                   type="text"
                                   placeholder="Sell"
                                   value={selectedMeasurements[m]}
                                   onChange={e => setMeasurementPrice(m, formatPriceInput(e.target.value))}
-                                  className={`w-full p-1 rounded border bg-white text-[11px] font-bold outline-none ${
-                                    hasInvalidCostPrice(selectedMeasurementCosts[m] || '', selectedMeasurements[m])
-                                      ? 'border-red-500 focus:border-red-600'
-                                      : 'border-green-300 focus:border-green-500'
-                                  }`}
+                                  className="w-full p-1 rounded border border-green-300 bg-white text-[11px] font-bold outline-none focus:border-green-500"
                                 />
                               </div>
                               <div>
-                                <label className="text-[9px] font-bold text-amber-700 block">Cost (₦) <span className="opacity-70 font-normal">(Opt)</span></label>
+                                <label className="text-[9px] font-bold text-amber-700 flex flex-wrap justify-between gap-x-1">
+                                  <span>Cost (₦) <span className="opacity-70 font-normal">(Opt)</span></span>
+                                  {hasInvalidCostPrice(selectedMeasurementCosts[m] || '', selectedMeasurements[m]) && (
+                                    <span className="text-red-500">Cost must be lower</span>
+                                  )}
+                                </label>
                                 <input
                                   type="text"
                                   placeholder="Auto"
